@@ -11,3 +11,9 @@ class HintSerializer(serializers.ModelSerializer):
     class Meta:
         model = Hint
         fields = ['sequence_number', 'text']
+
+class LessonPackSerializer(serializers.ModelSerializer):
+    hints = HintSerializer(many=True, read_only=True)
+    class Meta:
+        model = Question
+        fields = ['id', 'question_type', 'prompt', 'options', 'hints']        
