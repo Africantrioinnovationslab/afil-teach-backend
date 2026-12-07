@@ -2,12 +2,14 @@ from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status
 from django.shortcuts import get_object_or_404
+from django.db.models import Count, Q
 
-from apps.curriculum.models import Topic, Question, Hint
+from apps.curriculum.models import Topic, Question, Hint,Skill
 from apps.sessions.models import Session, Attempt
 from apps.sessions.serializers import SessionStartSerializer
 from apps.curriculum.serializers import QuestionSerializer, HintSerializer
 from apps.engine.services import evaluate_attempt
+from apps.ai_services.services import generate_grounded_explanation 
 
 class StartSessionView(APIView):
     def post(self, request):
@@ -68,25 +70,21 @@ class SubmitAnswerView(APIView):
 
         # 3. THE REMEDIATION ROUTER
         if result['next_action'] == 'SERVE_PREREQUISITE' and result.get('missing_skill_id'):
-            # Swap the session to the prerequisite skill
-            from apps.curriculum.models import Skill
             prerequisite_skill = Skill.objects.get(id=result['missing_skill_id'])
             session.current_skill = prerequisite_skill
             session.save()
-            
-            # Fetch a practice question for the prerequisite
+
             prereq_q = Question.objects.filter(skill=prerequisite_skill).first()
             response_data['next_question'] = QuestionSerializer(prereq_q).data
-            response_data['message'] = "Let's step back and practice a foundational skill first."
-            
-        elif result['next_action'] == 'ASK_FOLLOW_UP':
-             # FR-020: Serve a follow-up diagnostic question if uncertain
-             follow_up_q = Question.objects.filter(skill=session.current_skill, question_type='DIAGNOSTIC').exclude(id=question.id).first()
-             if follow_up_q:
-                 response_data['next_question'] = QuestionSerializer(follow_up_q).data
-                 response_data['message'] = "Let's try another one to see exactly where you're stuck."
 
-        return Response(response_data, status=status.HTTP_200_OK)
+            # CALL Second Dev AI SERVICE
+            explanation = generate_grounded_explanation(
+            gap_id=prerequisite_skill.id, 
+            topic_id=session.topic.id, 
+            student_context=session.student.class_level
+            )
+            response_data['ai_explanation'] = explanation
+            response_data['message'] = "Let's step back and practice a foundational skill first."
 
 class GetHintView(APIView):
     def post(self, request):
@@ -146,3 +144,21 @@ class SubmitMasteryView(APIView):
                 "is_correct": False,
                 "next_action": "RETRY_OR_PREREQUISITE"
             }, status=status.HTTP_200_OK)    
+
+class PilotStatsView(APIView):
+    def get(self, request):
+        total_sessions = Session.objects.count()
+        completed_sessions = Session.objects.filter(status='COMPLETED').count()
+        
+        # Calculate Mastery Rate
+        mastery_rate = (completed_sessions / total_sessions * 100) if total_sessions > 0 else 0
+        
+        # Count Hint Usage
+        hints_used_count = Attempt.objects.filter(hints_used__gt=0).count()
+
+        return Response({
+            "total_sessions": total_sessions,
+            "completed_sessions": completed_sessions,
+            "mastery_rate_percentage": round(mastery_rate, 2),
+            "total_hints_used": hints_used_count,
+        }, status=status.HTTP_200_OK)            

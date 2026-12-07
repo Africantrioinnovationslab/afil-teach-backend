@@ -16,8 +16,11 @@ Including another URLconf
 """
 from django.contrib import admin
 from django.urls import path,include
+from apps.sessions.views import PilotStatsView
 
 urlpatterns = [
     path('admin/', admin.site.urls),
     path('sessions/', include('apps.sessions.urls')),
+    path('api/curriculum/', include('apps.curriculum.urls')),
+    path('api/analytics/stats/', PilotStatsView.as_view(), name='pilot_stats'),
 ]
