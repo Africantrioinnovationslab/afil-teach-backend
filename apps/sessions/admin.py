@@ -1,5 +1,5 @@
 from django.contrib import admin
-from .models import Session, Attempt
+from .models import Session, Attempt, StudentSkillProgress
 
 class AttemptInline(admin.TabularInline):
     model = Attempt
@@ -13,3 +13,14 @@ class SessionAdmin(admin.ModelAdmin):
     inlines = [AttemptInline]
 
 admin.site.register(Attempt)
+
+
+@admin.register(StudentSkillProgress)
+class StudentSkillProgressAdmin(admin.ModelAdmin):
+    list_display = (
+        'student', 'skill', 'status', 
+        'initial_mastery_date', 'reconfirmed_mastery_date', 'next_review_date'
+    )
+    list_filter = ('status', 'skill__topic')
+    search_fields = ('student__local_identifier', 'skill__name')
+    readonly_fields = ('initial_mastery_date', 'reconfirmed_mastery_date', 'updated_at')

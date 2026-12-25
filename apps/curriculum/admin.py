@@ -1,5 +1,5 @@
 from django.contrib import admin
-from .models import Subject, Topic, Skill, Question, Hint
+from .models import Subject, Topic, Skill, Question, Hint, ContentFlag
 
 class HintInline(admin.TabularInline):
     model = Hint
@@ -14,7 +14,13 @@ class QuestionAdmin(admin.ModelAdmin):
 @admin.register(Skill)
 class SkillAdmin(admin.ModelAdmin):
     list_display = ('name', 'topic')
-    filter_horizontal = ('prerequisites',)
+    filter_horizontal = ('prerequisites'),
+
+@admin.register(ContentFlag)
+class ContentFlagAdmin(admin.ModelAdmin):
+    list_display = ('id', 'question', 'reported_by', 'is_resolved', 'created_at')
+    list_filter = ('is_resolved',)
+    search_fields = ('reason',)    
 
 admin.site.register(Subject)
 admin.site.register(Topic)
