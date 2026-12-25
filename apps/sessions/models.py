@@ -1,6 +1,8 @@
 import uuid
 from django.db import models
 from django.conf import settings
+from django.utils import timezone
+from datetime import timedelta
 from apps.curriculum.models import Topic, Skill
 
 class Session(models.Model):
@@ -50,3 +52,35 @@ class Attempt(models.Model):
 
     def __str__(self):
         return f"Attempt on Q:{self.question.id} | Correct: {self.is_correct}"
+
+
+
+
+class StudentSkillProgress(models.Model):
+    """
+    Tracks longitudinal mastery evidence per student per skill.
+    Distinguishes Initial Independent Demonstration from Reconfirmed Mastery.
+    """
+    STATUS_CHOICES = (
+        ('PRACTISING', 'Practising'),
+        ('INITIAL_MASTERY', 'Initial Independent Demonstration'),
+        ('RECONFIRMED_MASTERY', 'Reconfirmed Mastery'),
+        ('NEEDS_SUPPORT', 'Needs Further Support'),
+    )
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    student = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='skill_progress')
+    skill = models.ForeignKey(Skill, on_delete=models.CASCADE, related_name='student_progress')
+
+    status = models.CharField(max_length=30, choices=STATUS_CHOICES, default='PRACTISING')
+    initial_mastery_date = models.DateTimeField(null=True, blank=True)
+    reconfirmed_mastery_date = models.DateTimeField(null=True, blank=True)
+    next_review_date = models.DateTimeField(null=True, blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        unique_together = ('student', 'skill')
+
+    def schedule_review(self, days=3):
+        self.next_review_date = timezone.now() + timedelta(days=days)
+        self.save()        

@@ -1,5 +1,6 @@
 import uuid
 from django.db import models
+from django.conf import settings
 
 class Subject(models.Model):
     """
@@ -57,6 +58,7 @@ class Question(models.Model):
         ('DIAGNOSTIC', 'Diagnostic'),
         ('PRACTICE', 'Practice'),
         ('MASTERY', 'Mastery'),
+        ('REASSESSMENT', 'Reassessment'),
     )
     
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
@@ -74,6 +76,19 @@ class Question(models.Model):
     
     # To track why the system selected this question
     created_at = models.DateTimeField(auto_now_add=True)
+
+    # FIELDS FOR CONTEXTUALISATION
+    context_tag = models.CharField(
+        max_length=50, 
+        default='general', 
+        help_text="e.g., 'market', 'school', 'farming', 'general'"
+    )
+    context_variant_group = models.UUIDField(
+        null=True, 
+        blank=True, 
+        db_index=True,
+        help_text="Questions testing the exact same concept with different contexts share this group ID."
+    )
 
     def __str__(self):
         return f"{self.question_type} | {self.skill.name} | {self.prompt[:40]}..."
@@ -97,3 +112,19 @@ class Hint(models.Model):
 
     def __str__(self):
         return f"Hint {self.sequence_number} for {self.question.id}"    
+
+
+class ContentFlag(models.Model):
+    """
+    Allows students or teachers to flag a question or explanation for review.
+    """
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    question = models.ForeignKey(Question, on_delete=models.CASCADE, related_name='flags')
+    reported_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True)
+    
+    reason = models.TextField(help_text="Why is this content confusing or incorrect?")
+    is_resolved = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"Flag on Q:{self.question.id} - Resolved: {self.is_resolved}"

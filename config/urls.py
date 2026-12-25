@@ -20,7 +20,7 @@ from apps.sessions.views import PilotStatsView
 
 urlpatterns = [
     path('admin/', admin.site.urls),
-    path('sessions/', include('apps.sessions.urls')),
+    path('api/sessions/', include('apps.sessions.urls')),
     path('api/curriculum/', include('apps.curriculum.urls')),
     path('api/analytics/stats/', PilotStatsView.as_view(), name='pilot_stats'),
 ]
